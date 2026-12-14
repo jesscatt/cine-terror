@@ -3,31 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0708">
-  <meta name="description" content="Cine Terror — streaming de filmes de terror onde só avalia quem assistiu.">
+  <meta name="theme-color" content="#120f1a">
+  <meta name="description" content="Cine Terror: streaming de filmes de terror onde só avalia quem assistiu até o fim.">
   <title>Cine Terror</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩸</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23120f1a'/><path d='M16 5c3 4 6 7 6 11a6 6 0 0 1-12 0c0-3 2-5 3-7 0 3 1 4 3 5 0-3-1-6 0-9z' fill='%23ff9a3c'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
-  <header class="topbar" id="topbar" hidden>
-    <a href="#/" class="logo">Cine Terror</a>
+  <!-- Ícones -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-chama" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2c2.6 3.4 6 6.5 6 11a6 6 0 0 1-12 0c0-2.8 1.5-4.8 2.8-6.4.2 2.4 1.2 3.7 2.7 4.4.2-3.2-.4-6 .5-9z"/></symbol>
+      <symbol id="i-filmes" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 4l-2 5M14 4l-2 5M20 4l-2 5"/></g></symbol>
+      <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-painel" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></g></symbol>
+      <symbol id="i-perfil" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6" stroke-linecap="round"/></g></symbol>
+      <symbol id="i-ingresso" viewBox="0 0 24 24"><path fill="currentColor" d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.2a2.8 2.8 0 0 0 0 5.6V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2.2a2.8 2.8 0 0 0 0-5.6zm11 0v2h1.6V7zm0 4v2h1.6v-2zm0 4v2h1.6v-2z"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z"/></symbol>
+      <symbol id="i-busca" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></g></symbol>
+      <symbol id="i-voltar" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-cadeado" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor" fill-opacity=".15"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></g></symbol>
+      <symbol id="i-aberto" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor" fill-opacity=".15"/><path d="M8 10.5V8a4 4 0 0 1 7.7-1.5"/></g></symbol>
+      <symbol id="i-estrela" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></symbol>
+      <symbol id="i-sair" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="topo" id="topbar" hidden>
+    <a href="#/" class="marca"><svg class="i"><use href="#i-chama"/></svg>Cine Terror</a>
+    <nav class="nav-topo" aria-label="Principal">
+      <a href="#/" data-tab="home">Filmes</a>
+      <a href="#/novo" data-tab="novo" data-adm hidden>Cadastrar filme</a>
+      <a href="#/painel" data-tab="painel" data-adm hidden>Painel</a>
+      <a href="#/perfil" data-tab="perfil">Perfil</a>
+    </nav>
     <div class="topo-dir">
-      <span class="papel adm" id="selo" hidden>ADM</span>
-      <a href="#/perfil" class="credits" id="credits" title="Seus créditos">🩸 <span>0</span></a>
+      <span class="selo" id="selo" hidden>ADM</span>
+      <a href="#/perfil" class="creditos" id="credits" title="Seus créditos"><svg class="i"><use href="#i-ingresso"/></svg><span>0</span></a>
     </div>
   </header>
 
   <main id="app" aria-live="polite"></main>
 
-  <nav class="tabbar" id="tabbar" hidden>
-    <a href="#/" data-tab="home"><span>🎬</span>Filmes</a>
-    <a href="#/novo" data-tab="novo" data-adm hidden><span>＋</span>Cadastrar</a>
-    <a href="#/painel" data-tab="painel" data-adm hidden><span>🛠️</span>Painel</a>
-    <a href="#/perfil" data-tab="perfil"><span>👤</span>Perfil</a>
+  <nav class="abas" id="tabbar" hidden aria-label="Navegação">
+    <a href="#/" data-tab="home"><svg class="i"><use href="#i-filmes"/></svg>Filmes</a>
+    <a href="#/novo" data-tab="novo" data-adm hidden><svg class="i"><use href="#i-mais"/></svg>Cadastrar</a>
+    <a href="#/painel" data-tab="painel" data-adm hidden><svg class="i"><use href="#i-painel"/></svg>Painel</a>
+    <a href="#/perfil" data-tab="perfil"><svg class="i"><use href="#i-perfil"/></svg>Perfil</a>
   </nav>
 
   <div class="toast" id="toast" role="status"></div>

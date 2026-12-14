@@ -1,4 +1,4 @@
-/* Cine Terror — protótipo front-end (v0.1)
+/* Cine Terror — protótipo front-end (v0.2)
  * Os dados ficam no navegador (localStorage). Numa próxima etapa serão
  * substituídos por um back-end (ex.: Supabase).
  */
@@ -124,36 +124,56 @@
   // ---------- Comentários (RF07) ----------
   const comentarios = () => db.get("comentarios", {});
 
+
+  // ---------- Peças visuais ----------
+  const ic = (nome, cls = "") => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${nome}"/></svg>`;
+  const estrelasSVG = (n, cls = "") =>
+    `<span class="estrelas ${cls}" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => ic("estrela", i <= Math.round(n) ? "cheia" : "")).join("")}</span>`;
+  const iniciais = (nome) => esc(String(nome).trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase());
+  const linkFilme = (f) => `#/filme/${encodeURIComponent(f.id)}`;
+  const legenda = (f) => `${esc(f.ano)}, ${esc(f.diretor)}`;
+
   // ---------- Layout ----------
   function atualizaChrome(rota) {
     const u = usuarioAtual();
     const logado = !!u;
+    document.body.classList.toggle("logado", logado);
     $("#topbar").hidden = !logado;
     $("#tabbar").hidden = !logado;
     if (u) $("#credits span").textContent = u.creditos || 0;
     const adm = ehAdm(u);
     $("#selo").hidden = !adm;
     document.querySelectorAll("[data-adm]").forEach((el) => (el.hidden = !adm));
-    document.querySelectorAll(".tabbar a").forEach((a) => a.classList.toggle("ativo", a.dataset.tab === rota));
+    document.querySelectorAll("[data-tab]").forEach((a) => {
+      const ativo = a.dataset.tab === rota;
+      a.classList.toggle("ativo", ativo);
+      if (ativo) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
   }
 
-  // ---------- Telas ----------
+  // ---------- Entrar / Criar conta ----------
   function telaLogin(modo = "login") {
     atualizaChrome();
     const cadastro = modo === "cadastro";
+    const capas = filmes().slice(0, 6);
+    const mosaico = [...capas, ...capas, ...capas].map((f) => `<img src="${esc(f.imagem)}" alt="" loading="lazy">`).join("");
+
     app.innerHTML = `
-      <section class="auth">
-        <h1 class="logo grande">Cine Terror</h1>
-        <p class="tag">Só avalia quem teve coragem de assistir até o fim.</p>
-        <form id="formAuth" class="card form" novalidate>
-          <h2>${cadastro ? "Criar conta" : "Entrar"}</h2>
-          ${cadastro ? `<label>Nome<input name="nome" autocomplete="name" required minlength="2"></label>` : ""}
-          <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
-          <label>Senha<input name="senha" type="password" autocomplete="${cadastro ? "new-password" : "current-password"}" required minlength="6"></label>
-          <p class="erro" id="erro"></p>
-          <button class="btn primario" type="submit">${cadastro ? "Cadastrar" : "Entrar"}</button>
-          <p class="troca">${cadastro ? `Já tem conta? <a href="#/login">Entrar</a>` : `Ainda não tem conta? <a href="#/cadastro">Cadastre-se</a>`}</p>
-        </form>
+      <section class="entrada">
+        <div class="mosaico" aria-hidden="true">${mosaico}</div>
+        <div class="entrada-painel">
+          <p class="marca grande">${ic("chama")}Cine Terror</p>
+          <p class="entrada-frase">Clássicos do terror, avaliados só por quem assistiu até o fim.</p>
+          <form id="formAuth" class="formulario" novalidate>
+            <h1 class="entrada-titulo">${cadastro ? "Criar sua conta" : "Entrar"}</h1>
+            ${cadastro ? `<label class="campo"><span>Nome</span><input name="nome" autocomplete="name" required minlength="2"></label>` : ""}
+            <label class="campo"><span>E-mail</span><input name="email" type="email" autocomplete="email" required></label>
+            <label class="campo"><span>Senha</span><input name="senha" type="password" autocomplete="${cadastro ? "new-password" : "current-password"}" required minlength="6"></label>
+            <p class="erro" id="erro" role="alert"></p>
+            <button class="btn primario" type="submit">${cadastro ? "Criar conta" : "Entrar"}</button>
+            <p class="troca">${cadastro ? `Já tem conta? <a href="#/login">Entrar</a>` : `Primeira vez aqui? <a href="#/cadastro">Criar conta</a>`}</p>
+          </form>
+        </div>
       </section>`;
 
     $("#formAuth").addEventListener("submit", async (e) => {
@@ -168,60 +188,116 @@
       if (cadastro) {
         const nome = String(f.get("nome") || "").trim();
         if (nome.length < 2) return (erro.textContent = "Informe seu nome.");
-        if (usuarios()[email]) return (erro.textContent = "Já existe uma conta com esse e-mail.");
+        if (usuarios()[email]) return (erro.textContent = "Já existe uma conta com esse e-mail. Entre com ela.");
         const sal = novoSal();
         salvaUsuario({ nome, email, papel: "usuario", sal, hash: await hashSenha(senha, sal), creditos: 0, criadoEm: Date.now() });
         db.set("sessao", email);
-        toast(`Bem-vindo(a), ${nome}!`);
+        toast(`Conta criada. Bem-vindo(a), ${nome.split(" ")[0]}!`);
       } else {
         const u = usuarios()[email];
         if (!u || (await hashSenha(senha, u.sal)) !== u.hash) return (erro.textContent = "E-mail ou senha incorretos.");
         db.set("sessao", email);
-        toast(`Olá de novo, ${u.nome}!`);
+        toast(`Olá de novo, ${u.nome.split(" ")[0]}!`);
       }
       location.hash = "#/";
     });
   }
 
+  // ---------- Catálogo ----------
   function cardFilme(f, email) {
     const { media, total } = mediaDo(f.id);
     const pct = Math.round(percentual(progressoDe(email, f.id)) * 100);
     return `
-      <a class="filme" href="#/filme/${encodeURIComponent(f.id)}">
-        <div class="poster" style="background-image:url('${esc(f.imagem)}')">
-          ${pct ? `<div class="barra"><i style="width:${pct}%"></i></div>` : ""}
+      <a class="cartaz" href="${linkFilme(f)}">
+        <div class="cartaz-img">
+          <img src="${esc(f.imagem)}" alt="" loading="lazy">
+          ${total ? `<span class="nota-selo">${ic("estrela")}${media.toFixed(1)}</span>` : ""}
+          ${pct ? `<span class="pavio-mini" aria-label="${pct}% assistido"><i style="width:${pct}%"></i></span>` : ""}
         </div>
-        <div class="info">
-          <strong>${esc(f.titulo)}</strong>
-          <small>${esc(f.ano)} · ${esc(f.diretor)}</small>
-          <small class="nota">${total ? `<b>★ ${media.toFixed(1)}</b> (${total})` : "Sem avaliações"}</small>
-        </div>
+        <strong>${esc(f.titulo)}</strong>
+        <small>${legenda(f)}</small>
       </a>`;
+  }
+
+  function escolheDestaque(email) {
+    const lista = filmes();
+    const emAndamento = lista
+      .map((f) => ({ f, p: percentual(progressoDe(email, f.id)) }))
+      .filter((x) => x.p > 0 && x.p < LIBERA_EM)
+      .sort((a, b) => b.p - a.p)[0];
+    if (emAndamento) return { f: emAndamento.f, motivo: "Continue de onde parou", pct: emAndamento.p };
+    const melhor = lista
+      .map((f) => ({ f, ...mediaDo(f.id) }))
+      .filter((x) => x.total)
+      .sort((a, b) => b.media - a.media)[0];
+    if (melhor) return { f: melhor.f, motivo: "O mais bem avaliado pela comunidade", pct: 0 };
+    return { f: lista[0], motivo: "Para começar a noite", pct: 0 };
   }
 
   function telaCatalogo() {
     const u = usuarioAtual();
     atualizaChrome("home");
+    const { f: d, motivo, pct } = escolheDestaque(u.email);
+    const andamento = filmes()
+      .map((f) => ({ f, p: percentual(progressoDe(u.email, f.id)) }))
+      .filter((x) => x.p > 0)
+      .sort((a, b) => b.p - a.p);
+
     app.innerHTML = `
-      <section>
-        <label class="busca">
-          <span aria-hidden="true">🔍</span>
-          <input id="busca" type="search" placeholder="Pesquisar filme pelo título" aria-label="Pesquisar filme pelo título">
-        </label>
+      <section class="destaque" id="destaque">
+        <div class="destaque-fundo" style="background-image:url('${esc(d.imagem)}')"></div>
+        <div class="destaque-conteudo">
+          <a href="${linkFilme(d)}" class="destaque-capa"><img src="${esc(d.imagem)}" alt="Cartaz de ${esc(d.titulo)}"></a>
+          <div class="destaque-texto">
+            <p class="destaque-motivo">${motivo}</p>
+            <h1 class="titulo-cartaz">${esc(d.titulo)}</h1>
+            <p class="meta">${esc(d.ano)}, dirigido por ${esc(d.diretor)}</p>
+            <p class="destaque-sinopse">${esc(d.sinopse)}</p>
+            <a class="btn primario" href="${linkFilme(d)}">${ic("play")}${pct ? `Continuar (${Math.floor(pct * 100)}%)` : "Assistir"}</a>
+          </div>
+        </div>
+      </section>
+
+      <label class="busca">
+        ${ic("busca")}
+        <input id="busca" type="search" placeholder="Buscar pelo título" aria-label="Buscar filme pelo título" autocomplete="off">
+      </label>
+
+      ${andamento.length ? `
+        <section class="secao" id="andamento">
+          <h2>Continue assistindo</h2>
+          <div class="trilho">
+            ${andamento.map(({ f, p }) => `
+              <a class="trilho-item" href="${linkFilme(f)}">
+                <img src="${esc(f.imagem)}" alt="" loading="lazy">
+                <div><strong>${esc(f.titulo)}</strong>
+                <span class="pavio-mini"><i style="width:${p * 100}%"></i></span>
+                <small>${p >= LIBERA_EM ? "Avaliação liberada" : `${Math.floor(p * 100)}% assistido`}</small></div>
+              </a>`).join("")}
+          </div>
+        </section>` : ""}
+
+      <section class="secao">
+        <h2 id="tituloGrade">Todos os filmes</h2>
         <div class="grade" id="grade"></div>
       </section>`;
+
     const grade = $("#grade");
     const desenha = (termo = "") => {
       const t = normaliza(termo.trim());
       const lista = filmes().filter((f) => normaliza(f.titulo).includes(t));
+      $("#destaque").hidden = !!t;
+      if ($("#andamento")) $("#andamento").hidden = !!t;
+      $("#tituloGrade").textContent = t ? `Resultados para “${termo.trim()}”` : "Todos os filmes";
       grade.innerHTML = lista.length
         ? lista.map((f) => cardFilme(f, u.email)).join("")
-        : `<p class="vazio">Nenhum filme encontrado para “${esc(termo)}”.</p>`;
+        : `<p class="vazio">Nenhum filme com esse título. Tente outra palavra.</p>`;
     };
     $("#busca").addEventListener("input", (e) => desenha(e.target.value));
     desenha();
   }
 
+  // ---------- Página do filme ----------
   let limpaPlayer = null;
 
   function telaFilme(id) {
@@ -229,38 +305,43 @@
     const f = filmePorId(id);
     atualizaChrome("home");
     if (!f) {
-      app.innerHTML = `<p class="vazio">Filme não encontrado. <a href="#/">Voltar</a></p>`;
+      app.innerHTML = `<p class="vazio">Esse filme não existe mais. <a href="#/">Ver todos os filmes</a></p>`;
       return;
     }
 
     app.innerHTML = `
-      <article class="detalhe">
-        <a href="#/" class="voltar">← Filmes</a>
-        <div class="player">
+      <article class="pagina-filme">
+        <a href="#/" class="voltar">${ic("voltar")}Filmes</a>
+        <div class="tela">
           <video id="video" controls playsinline preload="metadata" poster="${esc(f.imagem)}" src="${esc(f.video)}"></video>
         </div>
-        <div class="progresso card">
-          <div class="linha">
-            <span>Assistido de forma válida</span>
-            <b id="pctTxt">0%</b>
+
+        <div class="pagina-colunas">
+          <div class="pagina-info">
+            <h1 class="titulo-cartaz">${esc(f.titulo)}</h1>
+            <p class="meta">${esc(f.ano)}, dirigido por ${esc(f.diretor)}</p>
+            <div class="nota-resumo" id="media"></div>
+            <p class="sinopse">${esc(f.sinopse)}</p>
           </div>
-          <div class="barra grande"><i id="pctBar"></i><span class="marca" style="left:${LIBERA_EM * 100}%"></span></div>
-          <div class="linha pequena">
-            <span id="tempoTxt">—</span>
+
+          <section class="vela" id="vela" aria-label="Progresso para liberar a avaliação">
+            <div class="vela-topo">
+              <p><b id="pctTxt">0%</b> assistido</p>
+              <span id="tempoTxt">Carregando duração…</span>
+            </div>
+            <div class="pavio">
+              <i id="pctBar"><span class="chama"></span></i>
+              <span class="trava" style="left:${LIBERA_EM * 100}%">${ic("cadeado", "fechado")}${ic("aberto", "aberto")}</span>
+            </div>
+            <p class="vela-dica" id="velaDica"></p>
             <label class="vel">Velocidade
               <select id="vel">
                 <option value="1">1x</option><option value="1.5">1,5x</option><option value="2">2x</option>
-                <option value="4">4x</option><option value="8">8x</option><option value="16">16x (apresentação)</option>
+                <option value="4">4x</option><option value="8">8x</option><option value="16">16x, para apresentação</option>
               </select>
             </label>
-          </div>
-          <p class="dica">Pular trechos não conta. A avaliação e os comentários são liberados ao chegar em ${LIBERA_EM * 100}%.</p>
+          </section>
         </div>
-
-        <h1>${esc(f.titulo)}</h1>
-        <p class="meta">${esc(f.ano)} · Direção: ${esc(f.diretor)}</p>
-        <p class="media" id="media"></p>
-        <p class="sinopse">${esc(f.sinopse)}</p>
 
         <section id="interacao"></section>
       </article>`;
@@ -274,8 +355,8 @@
     const desenhaMedia = () => {
       const { media, total } = mediaDo(f.id);
       $("#media").innerHTML = total
-        ? `<span class="estrelas">${estrelas(media)}</span> <b>${media.toFixed(1)}</b> · ${total} ${total === 1 ? "avaliação" : "avaliações"}`
-        : `<span class="estrelas apagado">☆☆☆☆☆</span> Ainda sem avaliações`;
+        ? `${estrelasSVG(media)}<b>${media.toFixed(1)}</b><span>${total} ${total === 1 ? "avaliação" : "avaliações"}</span>`
+        : `${estrelasSVG(0, "apagadas")}<span>Ninguém avaliou ainda</span>`;
     };
 
     const desenhaProgresso = () => {
@@ -285,12 +366,16 @@
       $("#tempoTxt").textContent = prog.duracao
         ? `${formataTempo(segundosAssistidos(prog.trechos))} de ${formataTempo(prog.duracao)}`
         : "Carregando duração…";
-      const faltam = $("#faltam");
-      if (faltam) faltam.textContent = Math.max(0, Math.ceil((LIBERA_EM - p) * 100));
+      $("#vela").classList.toggle("aberta", liberado);
+      $("#velaDica").textContent = liberado
+        ? "Avaliação e comentários liberados."
+        : `Faltam ${Math.max(0, Math.ceil((LIBERA_EM - p) * 100))}% para liberar avaliação e comentários. Trechos pulados não contam.`;
       if (!liberado && p >= LIBERA_EM) {
         liberado = true;
         salvaProgresso(u.email, f.id, prog);
-        toast("🔓 Avaliação e comentários liberados!");
+        $("#vela").classList.add("aberta", "acabou-de-abrir");
+        $("#velaDica").textContent = "Avaliação e comentários liberados.";
+        toast("Avaliação e comentários liberados");
         desenhaInteracao();
       }
     };
@@ -308,26 +393,25 @@
       if (!liberado) {
         // Critério de aceite 1: botões NÃO são exibidos antes de 90%.
         box.innerHTML = `
-          <div class="card bloqueado">
-            <span class="cadeado">🔒</span>
-            <div><b>Assista ao filme para avaliar e comentar</b>
-            <p>Faltam <span id="faltam">${Math.max(0, Math.ceil((LIBERA_EM - percentual(prog)) * 100))}</span>% para liberar. Assim as notas da comunidade são sempre de quem realmente viu.</p></div>
+          <div class="aviso-trancado">
+            ${ic("cadeado")}
+            <p><b>Assista para avaliar e comentar.</b> Aqui as notas são só de quem viu o filme até o fim, por isso são confiáveis.</p>
           </div>
           ${listaComentarios()}`;
         return;
       }
       const minha = (avaliacoes()[f.id] || {})[u.email] || 0;
       box.innerHTML = `
-        <div class="card">
-          <h2>Sua avaliação</h2>
+        <div class="bloco avaliar">
+          <h2>${minha ? "Sua nota" : "Dê sua nota"}</h2>
           <div class="estrelas-input" role="radiogroup" aria-label="Nota de 1 a 5">
-            ${[1, 2, 3, 4, 5].map((n) => `<button type="button" role="radio" aria-checked="${n === minha}" aria-label="${n} estrela${n > 1 ? "s" : ""}" data-nota="${n}" class="${n <= minha ? "on" : ""}">★</button>`).join("")}
+            ${[1, 2, 3, 4, 5].map((n) => `<button type="button" role="radio" aria-checked="${n === minha}" aria-label="${n} estrela${n > 1 ? "s" : ""}" data-nota="${n}" class="${n <= minha ? "on" : ""}">${ic("estrela")}</button>`).join("")}
           </div>
-          <p class="pequena">${minha ? "Você já avaliou este filme. Pode mudar a nota quando quiser." : `Avalie e ganhe ${CREDITOS_POR_AVALIACAO} créditos 🩸`}</p>
+          <p class="apoio">${minha ? "Você pode mudar sua nota quando quiser." : `Sua primeira nota neste filme vale ${CREDITOS_POR_AVALIACAO} créditos.`}</p>
         </div>
-        <form class="card form" id="formComentario">
+        <form class="bloco formulario" id="formComentario">
           <h2>Comentar</h2>
-          <textarea name="texto" rows="3" maxlength="500" placeholder="O que você achou do filme?" required></textarea>
+          <textarea name="texto" rows="3" maxlength="500" placeholder="O que esse filme te fez sentir?" aria-label="Seu comentário" required></textarea>
           <button class="btn primario" type="submit">Publicar comentário</button>
         </form>
         ${listaComentarios()}`;
@@ -345,8 +429,8 @@
             atual.creditos = (atual.creditos || 0) + CREDITOS_POR_AVALIACAO;
             salvaUsuario(atual);
             atualizaChrome("home");
-            toast(`Obrigado! +${CREDITOS_POR_AVALIACAO} créditos 🩸`);
-          } else toast("Nota atualizada.");
+            toast(`Nota salva. +${CREDITOS_POR_AVALIACAO} créditos`);
+          } else toast("Nota atualizada");
           desenhaMedia();
           desenhaInteracao();
         })
@@ -360,7 +444,7 @@
         todos[f.id] = todos[f.id] || [];
         todos[f.id].unshift({ email: u.email, nome: u.nome, texto, data: Date.now() });
         db.set("comentarios", todos);
-        toast("Comentário publicado.");
+        toast("Comentário publicado");
         desenhaInteracao();
       });
     }
@@ -369,14 +453,17 @@
       const lista = comentarios()[f.id] || [];
       return `
         <section class="comentarios">
-          <h2>Comentários <small>(${lista.length})</small></h2>
+          <h2>Comentários${lista.length ? ` <span class="contagem">${lista.length}</span>` : ""}</h2>
           ${lista.length
             ? lista.map((c) => `
               <div class="comentario">
-                <b>${esc(c.nome)}</b> <small>${new Date(c.data).toLocaleDateString("pt-BR")}</small>
-                <p>${esc(c.texto)}</p>
+                <span class="avatar pequeno">${iniciais(c.nome)}</span>
+                <div>
+                  <p class="comentario-autor"><b>${esc(c.nome)}</b><time>${new Date(c.data).toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}</time></p>
+                  <p>${esc(c.texto)}</p>
+                </div>
               </div>`).join("")
-            : `<p class="vazio">Nenhum comentário ainda.</p>`}
+            : `<p class="vazio">${liberado ? "Seja a primeira pessoa a comentar." : "Ainda não há comentários."}</p>`}
         </section>`;
     }
 
@@ -405,7 +492,7 @@
     });
     video.addEventListener("pause", () => salva(true));
     video.addEventListener("ended", () => salva(true));
-    video.addEventListener("error", () => toast("Não foi possível carregar o vídeo agora."));
+    video.addEventListener("error", () => toast("O vídeo não carregou. Verifique sua conexão e tente de novo."));
 
     $("#vel").addEventListener("change", (e) => { video.playbackRate = Number(e.target.value); });
 
@@ -416,24 +503,36 @@
     limpaPlayer = () => { salva(true); video.pause(); video.removeAttribute("src"); video.load(); };
   }
 
+  // ---------- Cadastrar filme (ADM) ----------
   function telaNovoFilme() {
     atualizaChrome("novo");
     app.innerHTML = `
-      <section>
-        <h1>Cadastrar filme</h1>
-        <form id="formFilme" class="card form" novalidate>
-          <label>Título<input name="titulo" required maxlength="120"></label>
-          <label>Sinopse<textarea name="sinopse" rows="4" required maxlength="800"></textarea></label>
-          <div class="duas">
-            <label>Ano<input name="ano" type="number" inputmode="numeric" min="1890" max="2100" required></label>
-            <label>Diretor<input name="diretor" required maxlength="80"></label>
-          </div>
-          <label>Imagem (URL)<input name="imagem" type="url" placeholder="https://…" required></label>
-          <label>Vídeo (URL de um .mp4)<input name="video" type="url" placeholder="https://…/filme.mp4" required></label>
-          <p class="erro" id="erro"></p>
-          <button class="btn primario" type="submit">Salvar filme</button>
-        </form>
+      <section class="pagina-estreita">
+        <h1 class="titulo-pagina">Cadastrar filme</h1>
+        <div class="novo-filme">
+          <div class="previa" id="previa" aria-hidden="true"><span>A capa aparece aqui</span></div>
+          <form id="formFilme" class="formulario" novalidate>
+            <label class="campo"><span>Título</span><input name="titulo" required maxlength="120"></label>
+            <label class="campo"><span>Sinopse</span><textarea name="sinopse" rows="4" required maxlength="800"></textarea></label>
+            <div class="duas">
+              <label class="campo"><span>Ano</span><input name="ano" type="number" inputmode="numeric" min="1890" max="2100" required></label>
+              <label class="campo"><span>Direção</span><input name="diretor" required maxlength="80"></label>
+            </div>
+            <label class="campo"><span>Link da capa</span><input name="imagem" type="url" placeholder="https://…/capa.jpg" required></label>
+            <label class="campo"><span>Link do vídeo (.mp4)</span><input name="video" type="url" placeholder="https://…/filme.mp4" required></label>
+            <p class="erro" id="erro" role="alert"></p>
+            <button class="btn primario" type="submit">Cadastrar filme</button>
+          </form>
+        </div>
       </section>`;
+
+    const previa = $("#previa");
+    $("input[name=imagem]").addEventListener("input", (e) => {
+      const url = e.target.value.trim();
+      previa.innerHTML = /^https?:\/\/\S+$/i.test(url)
+        ? `<img src="${esc(url)}" alt="" onerror="this.parentNode.innerHTML='<span>Não foi possível abrir essa imagem</span>'">`
+        : `<span>A capa aparece aqui</span>`;
+    });
 
     $("#formFilme").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -441,18 +540,19 @@
       const erro = $("#erro");
       const urlOk = (s) => /^https?:\/\/\S+$/i.test(s);
       const ano = Number(d.ano);
-      if (!d.titulo || !d.sinopse || !d.diretor) return (erro.textContent = "Preencha título, sinopse e diretor.");
-      if (!(ano >= 1890 && ano <= 2100)) return (erro.textContent = "Informe um ano válido.");
-      if (!urlOk(d.imagem) || !urlOk(d.video)) return (erro.textContent = "Informe links válidos para a imagem e o vídeo.");
+      if (!d.titulo || !d.sinopse || !d.diretor) return (erro.textContent = "Preencha título, sinopse e direção.");
+      if (!(ano >= 1890 && ano <= 2100)) return (erro.textContent = "Informe um ano entre 1890 e 2100.");
+      if (!urlOk(d.imagem) || !urlOk(d.video)) return (erro.textContent = "Os links da capa e do vídeo precisam começar com http:// ou https://.");
       const id = normaliza(d.titulo).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Date.now().toString(36);
       const extras = db.get("filmes_extra", []);
       extras.push({ id, titulo: d.titulo, sinopse: d.sinopse, ano, diretor: d.diretor, imagem: d.imagem, video: d.video });
       db.set("filmes_extra", extras);
-      toast("Filme cadastrado!");
+      toast("Filme cadastrado");
       location.hash = `#/filme/${encodeURIComponent(id)}`;
     });
   }
 
+  // ---------- Perfil ----------
   function telaPerfil() {
     const u = usuarioAtual();
     atualizaChrome("perfil");
@@ -464,30 +564,39 @@
       .sort((a, b) => b.pct - a.pct);
 
     app.innerHTML = `
-      <section>
-        <div class="card perfil">
-          <div class="avatar">${esc(u.nome.charAt(0).toUpperCase())}</div>
-          <div><h1>${esc(u.nome)}</h1><p class="pequena">${esc(u.email)}</p>
-          <span class="papel ${ehAdm(u) ? "adm" : ""}">${ehAdm(u) ? "Administradora · Dev" : "Usuário"}</span></div>
-        </div>
-        <div class="stats">
-          <div class="card"><b>${u.creditos || 0}</b><span>créditos 🩸</span></div>
-          <div class="card"><b>${minhasNotas}</b><span>avaliações</span></div>
-          <div class="card"><b>${vistos.filter((v) => v.pct >= LIBERA_EM).length}</b><span>filmes concluídos</span></div>
-        </div>
-        <p class="pequena">Você ganha ${CREDITOS_POR_AVALIACAO} créditos por filme avaliado. Em breve eles viram desconto na loja e na assinatura.</p>
+      <section class="pagina-estreita">
+        <header class="perfil-cab">
+          <span class="avatar">${iniciais(u.nome)}</span>
+          <div>
+            <h1>${esc(u.nome)}</h1>
+            <p>${esc(u.email)}</p>
+            <span class="papel ${ehAdm(u) ? "adm" : ""}">${ehAdm(u) ? "Administradora e dev" : "Assinante"}</span>
+          </div>
+        </header>
 
-        <h2>Continuar assistindo</h2>
-        ${vistos.length
-          ? vistos.map(({ f, pct }) => `
-            <a class="linha-filme card" href="#/filme/${encodeURIComponent(f.id)}">
-              <span>${esc(f.titulo)}</span>
-              <span class="barra"><i style="width:${pct * 100}%"></i></span>
-              <b>${Math.floor(pct * 100)}%</b>
-            </a>`).join("")
-          : `<p class="vazio">Você ainda não começou nenhum filme.</p>`}
+        <dl class="numeros">
+          <div class="destaque-num"><dt>Créditos</dt><dd>${ic("ingresso")}${u.creditos || 0}</dd></div>
+          <div><dt>Avaliações</dt><dd>${minhasNotas}</dd></div>
+          <div><dt>Filmes concluídos</dt><dd>${vistos.filter((v) => v.pct >= LIBERA_EM).length}</dd></div>
+        </dl>
+        <p class="apoio">Cada filme que você avalia rende ${CREDITOS_POR_AVALIACAO} créditos. Em breve eles viram desconto na loja e na assinatura.</p>
 
-        <button class="btn" id="sair">Sair da conta</button>
+        <section class="secao">
+          <h2>Seus filmes</h2>
+          ${vistos.length
+            ? `<div class="lista-filmes">${vistos.map(({ f, pct }) => `
+              <a class="linha-filme" href="${linkFilme(f)}">
+                <img src="${esc(f.imagem)}" alt="" loading="lazy">
+                <div>
+                  <strong>${esc(f.titulo)}</strong>
+                  <span class="pavio-mini"><i style="width:${pct * 100}%"></i></span>
+                  <small>${pct >= LIBERA_EM ? "Concluído, avaliação liberada" : `${Math.floor(pct * 100)}% assistido`}</small>
+                </div>
+              </a>`).join("")}</div>`
+            : `<p class="vazio">Você ainda não começou nenhum filme. <a href="#/">Escolha um no catálogo</a>.</p>`}
+        </section>
+
+        <button class="btn fantasma" id="sair">${ic("sair")}Sair da conta</button>
       </section>`;
 
     $("#sair").addEventListener("click", () => {
@@ -496,6 +605,7 @@
     });
   }
 
+  // ---------- Painel (ADM) ----------
   function telaPainel() {
     atualizaChrome("painel");
     const todos = Object.values(usuarios()).sort((a, b) => (a.papel === b.papel ? a.nome.localeCompare(b.nome) : a.papel === "adm" ? -1 : 1));
@@ -504,58 +614,61 @@
     const extras = db.get("filmes_extra", []);
 
     app.innerHTML = `
-      <section>
-        <h1>Painel ADM / Dev</h1>
-        <div class="stats">
-          <div class="card"><b>${filmes().length}</b><span>filmes</span></div>
-          <div class="card"><b>${totalNotas}</b><span>avaliações</span></div>
-          <div class="card"><b>${totalComent}</b><span>comentários</span></div>
-        </div>
+      <section class="pagina-estreita">
+        <h1 class="titulo-pagina">Painel</h1>
+        <dl class="numeros">
+          <div><dt>Filmes</dt><dd>${filmes().length}</dd></div>
+          <div><dt>Avaliações</dt><dd>${totalNotas}</dd></div>
+          <div><dt>Comentários</dt><dd>${totalComent}</dd></div>
+        </dl>
 
-        <h2>Usuários (${todos.length})</h2>
-        <div class="card lista">
-          ${todos.map((x) => `
-            <div class="item">
-              <div><b>${esc(x.nome)}</b><small>${esc(x.email)}</small></div>
-              <span class="papel ${x.papel === "adm" ? "adm" : ""}">${x.papel === "adm" ? "ADM" : "Usuário"}</span>
-              <span class="pequena">🩸 ${x.creditos || 0}</span>
-            </div>`).join("")}
-        </div>
-
-        <h2>Filmes cadastrados por você (${extras.length})</h2>
-        <div class="card lista">
-          ${extras.length
-            ? extras.map((f) => `
+        <section class="secao">
+          <h2>Usuários <span class="contagem">${todos.length}</span></h2>
+          <div class="lista">
+            ${todos.map((x) => `
               <div class="item">
-                <div><b>${esc(f.titulo)}</b><small>${esc(f.ano)} · ${esc(f.diretor)}</small></div>
-                <button class="btn mini" data-remover="${esc(f.id)}">Remover</button>
-              </div>`).join("")
-            : `<p class="vazio">Nenhum filme extra. Use a aba Cadastrar.</p>`}
-        </div>
+                <span class="avatar pequeno">${iniciais(x.nome)}</span>
+                <div class="item-texto"><b>${esc(x.nome)}</b><small>${esc(x.email)}</small></div>
+                ${x.papel === "adm" ? `<span class="selo">ADM</span>` : ""}
+                <span class="item-creditos">${ic("ingresso")}${x.creditos || 0}</span>
+              </div>`).join("")}
+          </div>
+        </section>
 
-        <h2>Ferramentas de teste</h2>
-        <div class="card form">
-          <p class="pequena">Apaga progresso, avaliações, comentários e créditos <b>deste navegador</b>. As contas e os filmes continuam.</p>
-          <button class="btn" id="resetar">Zerar dados de teste</button>
-        </div>
+        <section class="secao">
+          <h2>Filmes cadastrados aqui <span class="contagem">${extras.length}</span></h2>
+          ${extras.length
+            ? `<div class="lista">${extras.map((f) => `
+              <div class="item">
+                <div class="item-texto"><b>${esc(f.titulo)}</b><small>${legenda(f)}</small></div>
+                <button class="btn mini" data-remover="${esc(f.id)}">Remover</button>
+              </div>`).join("")}</div>`
+            : `<p class="vazio">Nenhum filme além do catálogo inicial. <a href="#/novo">Cadastrar filme</a></p>`}
+        </section>
+
+        <section class="secao zona-teste">
+          <h2>Dados de teste</h2>
+          <p class="apoio">Apaga progresso, notas, comentários e créditos salvos neste navegador. Contas e filmes continuam.</p>
+          <button class="btn fantasma perigo" id="resetar">Zerar dados de teste</button>
+        </section>
       </section>`;
 
     app.querySelectorAll("[data-remover]").forEach((b) =>
       b.addEventListener("click", () => {
         db.set("filmes_extra", db.get("filmes_extra", []).filter((f) => f.id !== b.dataset.remover));
-        toast("Filme removido.");
+        toast("Filme removido");
         telaPainel();
       })
     );
     $("#resetar").addEventListener("click", () => {
-      if (!confirm("Zerar progresso, avaliações, comentários e créditos deste navegador?")) return;
+      if (!confirm("Zerar progresso, notas, comentários e créditos deste navegador?")) return;
       db.set("progresso", {});
       db.set("avaliacoes", {});
       db.set("comentarios", {});
       const us = usuarios();
       Object.values(us).forEach((x) => (x.creditos = 0));
       db.set("usuarios", us);
-      toast("Dados de teste zerados.");
+      toast("Dados de teste zerados");
       telaPainel();
     });
   }
@@ -575,7 +688,7 @@
       case "filme": return telaFilme(decodeURIComponent(param || ""));
       case "novo":
       case "painel":
-        if (!ehAdm(usuarioAtual())) { toast("Área restrita à administração."); return (location.hash = "#/"); }
+        if (!ehAdm(usuarioAtual())) { toast("Essa área é só para a administração."); return (location.hash = "#/"); }
         return rota === "novo" ? telaNovoFilme() : telaPainel();
       case "perfil": return telaPerfil();
       default: return telaCatalogo();

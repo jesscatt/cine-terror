@@ -49,7 +49,9 @@ cine-terror/
 
 ## 🚧 Status
 
-**v0.1 — protótipo no ar (Vercel).** Site estático em HTML, CSS e JavaScript puro, sem etapa de build.
+**v0.2 — protótipo no ar (Vercel).** Site estático em HTML, CSS e JavaScript puro, sem etapa de build.
+
+Visual "sessão à luz de vela": fundo violeta-noite, destaque âmbar, títulos em Big Shoulders Display e texto em Instrument Sans. Funciona no celular (abas embaixo) e no computador (menu no topo).
 
 Já funciona:
 - Cadastro e login (senha guardada com sal + SHA-256) — RF01, RF02
